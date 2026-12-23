@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useIdioma, type Chave } from "../i18n";
 import type { Mensagem, TipoMensagem } from "../tipos";
 
 type Filtro = "tudo" | "conversa" | "ferramentas";
 
-const FILTROS: { id: Filtro; nome: string }[] = [
-  { id: "tudo", nome: "Tudo" },
-  { id: "conversa", nome: "Conversa" },
-  { id: "ferramentas", nome: "Ferramentas" },
+const FILTROS: { id: Filtro; nome: Chave }[] = [
+  { id: "tudo", nome: "filtroTudo" },
+  { id: "conversa", nome: "filtroConversa" },
+  { id: "ferramentas", nome: "filtroFerramentas" },
 ];
 
 const PASSA: Record<Filtro, TipoMensagem[]> = {
@@ -31,6 +32,7 @@ export function filtrarMensagens(mensagens: Mensagem[], filtro: Filtro, busca: s
 }
 
 export function Conversa({ mensagens, aoEnviar, podeEnviar }: Props) {
+  const { t } = useIdioma();
   const [filtro, setFiltro] = useState<Filtro>("tudo");
   const [busca, setBusca] = useState("");
   const [texto, setTexto] = useState("");
@@ -52,15 +54,15 @@ export function Conversa({ mensagens, aoEnviar, podeEnviar }: Props) {
       await aoEnviar(limpo);
       setTexto("");
     } catch {
-      setErro("Não consegui falar com o Jarvis.");
+      setErro(t("erroJarvis"));
     }
   }
 
   return (
     <section className="cartao conversa" aria-labelledby="titulo-conversa">
       <div className="cartao__topo">
-        <h2 id="titulo-conversa">Conversa</h2>
-        <div className="chips" role="group" aria-label="Filtrar mensagens">
+        <h2 id="titulo-conversa">{t("conversa")}</h2>
+        <div className="chips" role="group" aria-label={t("filtrar")}>
           {FILTROS.map((f) => (
             <button
               key={f.id}
@@ -69,7 +71,7 @@ export function Conversa({ mensagens, aoEnviar, podeEnviar }: Props) {
               aria-pressed={filtro === f.id}
               onClick={() => setFiltro(f.id)}
             >
-              {f.nome}
+              {t(f.nome)}
             </button>
           ))}
         </div>
@@ -79,11 +81,11 @@ export function Conversa({ mensagens, aoEnviar, podeEnviar }: Props) {
         type="search"
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
-        placeholder="Buscar na conversa…"
-        aria-label="Buscar na conversa"
+        placeholder={t("buscar")}
+        aria-label={t("buscar")}
       />
       <ol className="mensagens" ref={lista} aria-live="polite">
-        {visiveis.length === 0 && <li className="vazio">{mensagens.length ? "Nada encontrado." : "Aguardando o primeiro pedido…"}</li>}
+        {visiveis.length === 0 && <li className="vazio">{mensagens.length ? t("nadaEncontrado") : t("aguardando")}</li>}
         {visiveis.map((m) => (
           <li key={m.id} className={`mensagem mensagem--${m.tipo}`}>
             <span className="mensagem__hora">{m.hora.slice(0, 5)}</span>
@@ -101,13 +103,13 @@ export function Conversa({ mensagens, aoEnviar, podeEnviar }: Props) {
         <input
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder={podeEnviar ? "Digite um comando para o Jarvis…" : "Jarvis desconectado"}
-          aria-label="Comando para o Jarvis"
+          placeholder={podeEnviar ? t("comando") : t("desconectado")}
+          aria-label={t("comandoRotulo")}
           disabled={!podeEnviar}
           maxLength={500}
         />
         <button type="submit" className="botao" disabled={!podeEnviar || !texto.trim()}>
-          Enviar
+          {t("enviar")}
         </button>
       </form>
       {erro && <p className="erro" role="alert">{erro}</p>}

@@ -53,10 +53,27 @@ export interface Mensagem {
 
 export type Conexao = "conectando" | "online" | "offline" | "demo";
 
+/** Um dia do histórico que o Jarvis guarda (estatisticas.json), via /historico.json. */
+export interface DiaHistorico {
+  dia: string; // "2026-12-22"
+  pedidos: number;
+  foco: number;
+  ferramentas: Record<string, number>;
+  horas: Record<string, number>; // "21": 3
+}
+
+export interface Protocolo {
+  chave: string;
+  nome: string;
+}
+
 /** De onde vêm os eventos: o Jarvis de verdade ou a simulação. */
 export interface Fonte {
   readonly modo: "aovivo" | "demo";
   iniciar(aoEvento: (evento: Evento) => void, aoConectar: (conexao: Conexao) => void): void;
   parar(): void;
   enviar(texto: string): Promise<void>;
+  /** Últimos 30 dias (vazio se não houver). */
+  historico(): Promise<DiaHistorico[]>;
+  protocolos(): Promise<Protocolo[]>;
 }

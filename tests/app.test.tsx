@@ -1,7 +1,8 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../src/App";
-import type { Conexao, Evento, Fonte } from "../src/tipos";
+import { ProvedorDeIdioma } from "../src/i18n";
+import type { Conexao, DiaHistorico, Evento, Fonte, Protocolo } from "../src/tipos";
 
 class FonteDeTeste implements Fonte {
   readonly modo: "aovivo" | "demo";
@@ -23,11 +24,21 @@ class FonteDeTeste implements Fonte {
   async enviar(texto: string) {
     this.enviados.push(texto);
   }
+  dias: DiaHistorico[] = [];
+  lista: Protocolo[] = [];
+  async historico() {
+    return this.dias;
+  }
+  async protocolos() {
+    return this.lista;
+  }
 }
+
+const comIdioma = (ui: React.ReactElement) => <ProvedorDeIdioma inicial="pt">{ui}</ProvedorDeIdioma>;
 
 function montar(modo: "aovivo" | "demo" = "aovivo") {
   const fonte = new FonteDeTeste(modo);
-  render(<App fonte={fonte} />);
+  render(comIdioma(<App fonte={fonte} />));
   return fonte;
 }
 
@@ -44,7 +55,7 @@ describe("App", () => {
     expect(screen.getByText("Pensando")).toBeInTheDocument();
     expect(screen.getByText("abre o VS Code")).toBeInTheDocument();
     expect(screen.getByText("VS Code aberto.")).toBeInTheDocument();
-    const stats = screen.getByRole("region", { name: "Nesta sessão" });
+    const stats = screen.getByRole("region", { name: "Estatísticas" });
     expect(within(stats).getByText("abrir programa")).toBeInTheDocument();
   });
 
@@ -60,7 +71,7 @@ describe("App", () => {
     expect(screen.queryByText("vai chover?")).not.toBeInTheDocument();
     expect(screen.getByText("60% de chuva")).toBeInTheDocument();
     await usuario.click(screen.getByRole("button", { name: "Tudo" }));
-    await usuario.type(screen.getByLabelText("Buscar na conversa"), "guarda");
+    await usuario.type(screen.getByLabelText("Buscar na conversa…"), "guarda");
     expect(screen.getByText("Leve guarda-chuva.")).toBeInTheDocument();
     expect(screen.queryByText("vai chover?")).not.toBeInTheDocument();
   });
@@ -109,8 +120,62 @@ describe("App", () => {
 
   it("para a fonte ao desmontar", () => {
     const fonte = new FonteDeTeste();
-    const { unmount } = render(<App fonte={fonte} />);
+    const { unmount } = render(comIdioma(<App fonte={fonte} />));
     unmount();
     expect(fonte.parada).toBe(true);
+  });
+});
+
+describe("App: idiomas, ações e histórico", () => {
+  it("troca para inglês", async () => {
+    const usuario = userEvent.setup();
+    montar();
+    await usuario.click(screen.getByRole("button", { name: "EN" }));
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Quick actions" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Command for Jarvis")).toBeInTheDocument();
+  });
+
+  it("os botões mandam os comandos que o Jarvis entende", async () => {
+    const usuario = userEvent.setup();
+    const fonte = montar();
+    await usuario.click(screen.getByRole("button", { name: "Cheguei em casa" }));
+    await usuario.click(screen.getByRole("button", { name: "Próxima" }));
+    await usuario.click(screen.getByRole("button", { name: "Aplicar" }));
+    await usuario.click(screen.getByRole("button", { name: "Sim" }));
+    expect(fonte.enviados).toEqual(["cheguei em casa", "próxima música", "coloca o volume em 50%", "sim"]);
+    expect(screen.getByText("Enviado: Sim")).toBeInTheDocument();
+  });
+
+  it("mostra os protocolos do Jarvis como botões", async () => {
+    const usuario = userEvent.setup();
+    const fonte = new FonteDeTeste();
+    fonte.lista = [{ chave: "noite", nome: "noite" }];
+    render(comIdioma(<App fonte={fonte} />));
+    await usuario.click(await screen.findByRole("button", { name: "noite" }));
+    expect(fonte.enviados).toEqual(["protocolo noite"]);
+  });
+
+  it("mostra o histórico de 7 dias", async () => {
+    const usuario = userEvent.setup();
+    const fonte = new FonteDeTeste();
+    fonte.dias = [
+      { dia: "2026-12-21", pedidos: 3, foco: 0, ferramentas: { clima: 2 }, horas: { "21": 3 } },
+      { dia: "2026-12-22", pedidos: 5, foco: 0, ferramentas: { clima: 1, tocar_musica: 4 }, horas: { "20": 5 } },
+    ];
+    render(comIdioma(<App fonte={fonte} />));
+    const stats = screen.getByRole("region", { name: "Estatísticas" });
+    await usuario.click(within(stats).getByRole("button", { name: "7 dias" }));
+    expect(await within(stats).findByText("8")).toBeInTheDocument();
+    expect(within(stats).getByText("tocar musica")).toBeInTheDocument();
+    expect(within(stats).getByRole("img", { name: /Pedidos por dia: 8/ })).toBeInTheDocument();
+  });
+
+  it("avisa quando ainda não há histórico", async () => {
+    const usuario = userEvent.setup();
+    montar();
+    const stats = screen.getByRole("region", { name: "Estatísticas" });
+    await usuario.click(within(stats).getByRole("button", { name: "30 dias" }));
+    expect(within(stats).getByText("Sem histórico ainda.")).toBeInTheDocument();
   });
 });

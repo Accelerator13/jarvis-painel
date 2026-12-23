@@ -1,4 +1,4 @@
-import type { Conexao, Evento, Fonte } from "../tipos";
+import type { Conexao, DiaHistorico, Evento, Fonte, Protocolo } from "../tipos";
 
 /**
  * O Jarvis de verdade. O painel é servido pelo próprio servidor do HUD (http://127.0.0.1:8765/painel/),
@@ -40,5 +40,24 @@ export class FonteAoVivo implements Fonte {
       body: JSON.stringify({ texto }),
     });
     if (!resposta.ok) throw new Error(`O Jarvis respondeu ${resposta.status}`);
+  }
+
+  private async json<T>(caminho: string, chave: string): Promise<T[]> {
+    try {
+      const resposta = await fetch(`${this.base}${caminho}`, { cache: "no-store" });
+      if (!resposta.ok) return [];
+      const dados = (await resposta.json()) as Record<string, unknown>;
+      return Array.isArray(dados[chave]) ? (dados[chave] as T[]) : [];
+    } catch {
+      return []; // Jarvis antigo (sem esses endereços) ou fora do ar: o painel segue sem isso
+    }
+  }
+
+  historico(): Promise<DiaHistorico[]> {
+    return this.json<DiaHistorico>("/historico.json", "dias");
+  }
+
+  protocolos(): Promise<Protocolo[]> {
+    return this.json<Protocolo>("/protocolos.json", "protocolos");
   }
 }

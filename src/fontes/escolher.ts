@@ -1,3 +1,4 @@
+import type { Idioma } from "../i18n";
 import type { Fonte } from "../tipos";
 import { FonteAoVivo } from "./aovivo";
 import { FonteDemo } from "./demo";
@@ -13,6 +14,6 @@ export function escolherModo(local: Pick<Location, "hostname" | "search">): "aov
   return ehLocal ? "aovivo" : "demo";
 }
 
-export function criarFonte(modo: "aovivo" | "demo"): Fonte {
-  return modo === "aovivo" ? new FonteAoVivo() : new FonteDemo();
+export function criarFonte(modo: "aovivo" | "demo", idioma: () => Idioma = () => "pt"): Fonte {
+  return modo === "aovivo" ? new FonteAoVivo() : new FonteDemo({ idioma });
 }

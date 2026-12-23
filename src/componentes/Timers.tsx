@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useIdioma } from "../i18n";
 import type { Timer } from "../tipos";
 import { comandoDeTimer, formatarDuracao, progressoDoTimer } from "../util/tempo";
 
@@ -17,6 +18,7 @@ function useAgora(intervaloMs = 1000) {
 }
 
 export function Timers({ timers, aoEnviar }: Props) {
+  const { t } = useIdioma();
   const agora = useAgora();
   const [minutos, setMinutos] = useState("10");
   const [nome, setNome] = useState("");
@@ -29,23 +31,23 @@ export function Timers({ timers, aoEnviar }: Props) {
       await aoEnviar(comandoDeTimer(Number(minutos) || 1, nome));
       setNome("");
     } catch {
-      setErro("Não consegui falar com o Jarvis.");
+      setErro(t("erroJarvis"));
     }
   }
 
   return (
     <section className="cartao" aria-labelledby="titulo-timers">
       <div className="cartao__topo">
-        <h2 id="titulo-timers">Timers</h2>
+        <h2 id="titulo-timers">{t("timers")}</h2>
         {timers.length > 0 && (
           <button type="button" className="botao botao--fantasma" onClick={() => aoEnviar("cancela os timers")}>
-            Cancelar todos
+            {t("cancelarTodos")}
           </button>
         )}
       </div>
 
       {timers.length === 0 ? (
-        <p className="vazio">Nenhum timer rodando.</p>
+        <p className="vazio">{t("semTimers")}</p>
       ) : (
         <ul className="timers">
           {timers.map((t) => {
@@ -65,7 +67,7 @@ export function Timers({ timers, aoEnviar }: Props) {
 
       <form className="form-timer" onSubmit={criar}>
         <label>
-          <span>Minutos</span>
+          <span>{t("minutos")}</span>
           <input
             type="number"
             min={1}
@@ -76,10 +78,10 @@ export function Timers({ timers, aoEnviar }: Props) {
           />
         </label>
         <label className="form-timer__nome">
-          <span>Para quê</span>
-          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="macarrão" maxLength={40} />
+          <span>{t("paraQue")}</span>
+          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={t("paraQueExemplo")} maxLength={40} />
         </label>
-        <button type="submit" className="botao">Criar</button>
+        <button type="submit" className="botao">{t("criar")}</button>
       </form>
       {erro && <p className="erro" role="alert">{erro}</p>}
     </section>

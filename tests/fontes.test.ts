@@ -1,5 +1,5 @@
 import { FonteAoVivo } from "../src/fontes/aovivo";
-import { FonteDemo, ROTEIRO } from "../src/fontes/demo";
+import { FonteDemo, PROTOCOLOS_DEMO, ROTEIRO, ROTEIROS } from "../src/fontes/demo";
 import type { Conexao, Evento } from "../src/tipos";
 
 describe("FonteDemo", () => {
@@ -59,6 +59,31 @@ describe("FonteDemo", () => {
     fonte.parar();
   });
 
+  it("fala inglês quando o painel está em inglês", async () => {
+    vi.setSystemTime(1_700_000_000_000);
+    const eventos: Evento[] = [];
+    const fonte = new FonteDemo({ passoMs: 100, telemetriaMs: 500, aleatorio: () => 0.5, idioma: () => "en" });
+    fonte.iniciar((e) => eventos.push(e), () => {});
+    vi.advanceTimersByTime(1000);
+    expect(eventos.some((e) => e.tipo === "usuario" && e.texto === ROTEIROS.en[0].pedido)).toBe(true);
+    await fonte.enviar("cheguei em casa");
+    expect(String((eventos.at(-1) as { texto: string }).texto)).toMatch(/Welcome home/);
+    expect(eventos.filter((e) => e.tipo === "usuario").at(-1)).toMatchObject({ texto: "I'm home" });
+    await fonte.enviar("coloca o volume em 40%");
+    expect(eventos.filter((e) => e.tipo === "usuario").at(-1)).toMatchObject({ texto: "Set the volume to 40%" });
+    expect((await fonte.protocolos())[0].nome).toBe("arriving home");
+    fonte.parar();
+  });
+
+  it("responde aos botões de ação e tem histórico e protocolos", async () => {
+    const { eventos, fonte } = iniciar();
+    await fonte.enviar("protocolo noite");
+    expect(eventos.at(-2)).toMatchObject({ tipo: "ferramenta", nome: "executar_protocolo" });
+    expect(await fonte.protocolos()).toEqual(PROTOCOLOS_DEMO);
+    expect(await fonte.historico()).toHaveLength(30);
+    fonte.parar();
+  });
+
   it("para de emitir depois de parar", () => {
     const { eventos, fonte } = iniciar();
     fonte.parar();
@@ -108,6 +133,24 @@ describe("FonteAoVivo", () => {
     vi.stubGlobal("fetch", chamado);
     await new FonteAoVivo().enviar("timer de 5 minutos");
     expect(chamado).toHaveBeenCalledWith("/comando", expect.objectContaining({ method: "POST", body: '{"texto":"timer de 5 minutos"}' }));
+  });
+
+  it("lê o histórico e os protocolos do Jarvis", async () => {
+    const respostas: Record<string, unknown> = {
+      "/historico.json": { dias: [{ dia: "2026-12-22", pedidos: 2, foco: 0, ferramentas: {}, horas: {} }] },
+      "/protocolos.json": { protocolos: [{ chave: "noite", nome: "noite" }] },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => respostas[url] })));
+    const fonte = new FonteAoVivo();
+    expect(await fonte.historico()).toHaveLength(1);
+    expect(await fonte.protocolos()).toEqual([{ chave: "noite", nome: "noite" }]);
+  });
+
+  it("segue sem histórico se o Jarvis for antigo", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404 })));
+    expect(await new FonteAoVivo().historico()).toEqual([]);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    expect(await new FonteAoVivo().protocolos()).toEqual([]);
   });
 
   it("avisa se o Jarvis recusar o comando", async () => {

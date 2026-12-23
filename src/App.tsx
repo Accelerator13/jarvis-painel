@@ -1,16 +1,23 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { Acoes } from "./componentes/Acoes";
 import { Cabecalho } from "./componentes/Cabecalho";
 import { Conversa } from "./componentes/Conversa";
 import { Estatisticas } from "./componentes/Estatisticas";
 import { Telemetria } from "./componentes/Telemetria";
 import { Timers } from "./componentes/Timers";
 import { criarFonte, escolherModo } from "./fontes/escolher";
+import { useIdioma } from "./i18n";
 import type { Fonte } from "./tipos";
+import { useHistorico } from "./useHistorico";
 import { useJarvis } from "./useJarvis";
 
 export default function App({ fonte: fonteDada }: { fonte?: Fonte }) {
-  const fonte = useMemo(() => fonteDada ?? criarFonte(escolherModo(window.location)), [fonteDada]);
+  const { t, idioma } = useIdioma();
+  const idiomaRef = useRef(idioma);
+  idiomaRef.current = idioma;
+  const fonte = useMemo(() => fonteDada ?? criarFonte(escolherModo(window.location), () => idiomaRef.current), [fonteDada]);
   const { estado, enviar } = useJarvis(fonte);
+  const { dias, protocolos } = useHistorico(fonte, idioma);
   const podeEnviar = estado.conexao === "online" || estado.conexao === "demo";
 
   return (
@@ -18,13 +25,12 @@ export default function App({ fonte: fonteDada }: { fonte?: Fonte }) {
       <Cabecalho conexao={estado.conexao} estado={estado.estado} textoEstado={estado.textoEstado} />
       {fonte.modo === "demo" && (
         <p className="faixa-demo">
-          Modo demonstração com dados simulados. Com o Jarvis aberto, este painel mostra tudo ao vivo em{" "}
-          <code>127.0.0.1:8765/painel</code>.
+          {t("faixaDemo")} <code>127.0.0.1:8765/painel</code>.
         </p>
       )}
       {estado.conexao === "offline" && (
         <p className="faixa-demo faixa-demo--erro" role="alert">
-          Sem conexão com o Jarvis. Ele está aberto? Tentando de novo…
+          {t("faixaOffline")}
         </p>
       )}
       <main className="grade">
@@ -33,11 +39,14 @@ export default function App({ fonte: fonteDada }: { fonte?: Fonte }) {
           <Timers timers={estado.timers} aoEnviar={enviar} />
         </div>
         <Conversa mensagens={estado.mensagens} aoEnviar={enviar} podeEnviar={podeEnviar} />
-        <Estatisticas usoFerramentas={estado.usoFerramentas} pedidosPorHora={estado.pedidosPorHora} />
+        <div className="coluna">
+          <Acoes protocolos={protocolos} podeEnviar={podeEnviar} aoEnviar={enviar} />
+          <Estatisticas usoFerramentas={estado.usoFerramentas} pedidosPorHora={estado.pedidosPorHora} historico={dias} />
+        </div>
       </main>
       <footer className="rodape">
-        Feito por <a href="https://github.com/Accelerator13">Alexandre Pereira</a> · React + TypeScript ·{" "}
-        <a href="https://accelerator13.github.io/jarvis">Conheça o Jarvis</a>
+        {t("feitoPor")} <a href="https://github.com/Accelerator13">Alexandre Pereira</a> · React + TypeScript ·{" "}
+        <a href="https://accelerator13.github.io/jarvis">{t("conheca")}</a>
       </footer>
     </div>
   );
