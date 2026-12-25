@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { resumirHistorico } from "../estado/historico";
+import { formatarMinutos, resumirHistorico } from "../estado/historico";
 import { ferramentasMaisUsadas } from "../estado/painel";
 import { useIdioma, type Chave } from "../i18n";
 import type { DiaHistorico } from "../tipos";
@@ -16,6 +16,21 @@ interface Props {
   usoFerramentas: Record<string, number>;
   pedidosPorHora: number[];
   historico: DiaHistorico[];
+}
+
+function TempoPorDia({ dias, rotulo, dicas, nomes }: { dias: { foco: number; jogo: number }[]; rotulo: string; dicas: string[]; nomes: [string, string] }) {
+  const maior = Math.max(1, ...dias.map((d) => d.foco + d.jogo));
+  return (
+    <div className="horas horas--tempo" role="img" aria-label={rotulo}>
+      {dias.map((d, i) => (
+        <span key={i} className="horas__pilha" title={`${dicas[i]}: ${nomes[0]} ${formatarMinutos(d.foco)} · ${nomes[1]} ${formatarMinutos(d.jogo)}`}
+          style={{ height: `${Math.max(3, ((d.foco + d.jogo) / maior) * 100)}%` }}>
+          <span className="horas__jogo" style={{ flexGrow: d.jogo }} />
+          <span className="horas__foco" style={{ flexGrow: d.foco }} />
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function Colunas({ valores, rotulo, dicas }: { valores: number[]; rotulo: string; dicas: string[] }) {
@@ -42,6 +57,8 @@ export function Estatisticas({ usoFerramentas, pedidosPorHora, historico }: Prop
           ferramentas: usoFerramentas,
           porDia: [],
           porHora: pedidosPorHora,
+          tempo: [],
+          jogos: {},
         }
       : resumirHistorico(historico, Number(periodo));
 
@@ -112,6 +129,24 @@ export function Estatisticas({ usoFerramentas, pedidosPorHora, historico }: Prop
               )}
             </>
           )}
+
+          {periodo !== "sessao" && resumo.tempo.some((d) => d.foco + d.jogo > 0) && (() => {
+            const foco = resumo.tempo.reduce((a, d) => a + d.foco, 0);
+            const jogo = resumo.tempo.reduce((a, d) => a + d.jogo, 0);
+            const [maisJogado] = Object.entries(resumo.jogos).sort((a, b) => b[1] - a[1]);
+            return (
+              <>
+                <h3>{t("tempoPorDia")}</h3>
+                <p className="legenda">
+                  <span><i className="legenda__cor legenda__cor--foco" aria-hidden="true" />{t("foco")} {formatarMinutos(foco)}</span>
+                  <span><i className="legenda__cor legenda__cor--jogo" aria-hidden="true" />{t("jogo")} {formatarMinutos(jogo)}</span>
+                  {maisJogado && <span>{t("maisJogado")}: {maisJogado[0]}</span>}
+                </p>
+                <TempoPorDia dias={resumo.tempo} nomes={[t("foco"), t("jogo")]} dicas={resumo.tempo.map((d) => dia(d.dia))}
+                  rotulo={`${t("tempoPorDia")}: ${t("foco")} ${formatarMinutos(foco)}, ${t("jogo")} ${formatarMinutos(jogo)}`} />
+              </>
+            );
+          })()}
 
           <h3>{t("porHora")}</h3>
           <Colunas valores={resumo.porHora} rotulo={`${t("porHora")}: ${resumo.pedidos}`} dicas={resumo.porHora.map((_, h) => `${h}h`)} />

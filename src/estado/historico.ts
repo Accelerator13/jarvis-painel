@@ -7,6 +7,15 @@ export interface Resumo {
   ferramentas: Record<string, number>;
   porDia: { dia: string; pedidos: number }[];
   porHora: number[];
+  tempo: { dia: string; foco: number; jogo: number }[]; // minutos por dia
+  jogos: Record<string, number>; // minutos por jogo no período
+}
+
+/** 95 -> "1h35", 40 -> "40 min" */
+export function formatarMinutos(minutos: number): string {
+  const h = Math.floor(minutos / 60), m = Math.round(minutos % 60);
+  if (!h) return `${m} min`;
+  return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
 
 /** Junta os últimos N dias do histórico em totais, ferramentas e pedidos por dia e por hora. */
@@ -14,9 +23,11 @@ export function resumirHistorico(dias: DiaHistorico[], n: number): Resumo {
   const ultimos = dias.slice(-n);
   const ferramentas: Record<string, number> = {};
   const porHora = Array<number>(24).fill(0);
+  const jogos: Record<string, number> = {};
   let pedidos = 0;
   for (const d of ultimos) {
     pedidos += d.pedidos;
+    for (const [nome, minutos] of Object.entries(d.jogos ?? {})) jogos[nome] = (jogos[nome] ?? 0) + minutos;
     for (const [nome, vezes] of Object.entries(d.ferramentas ?? {})) ferramentas[nome] = (ferramentas[nome] ?? 0) + vezes;
     for (const [hora, vezes] of Object.entries(d.horas ?? {})) {
       const h = Number.parseInt(hora, 10);
@@ -31,6 +42,8 @@ export function resumirHistorico(dias: DiaHistorico[], n: number): Resumo {
     ferramentas,
     porDia: ultimos.map((d) => ({ dia: d.dia, pedidos: d.pedidos })),
     porHora,
+    tempo: ultimos.map((d) => ({ dia: d.dia, foco: d.foco ?? 0, jogo: Object.values(d.jogos ?? {}).reduce((a, b) => a + b, 0) })),
+    jogos,
   };
 }
 
@@ -70,7 +83,11 @@ export function historicoDeDemonstracao(hoje: Date, dias = 30): DiaHistorico[] {
     const y = data.getFullYear();
     const m = String(data.getMonth() + 1).padStart(2, "0");
     const d = String(data.getDate()).padStart(2, "0");
-    saida.push({ dia: `${y}-${m}-${d}`, pedidos, foco: Math.round(sorte() * 50), ferramentas, horas });
+    const foco = Math.round(sorte() * 50);
+    const lol = Math.round((fimDeSemana ? 120 : 40) + sorte() * 90);
+    const jogos: Record<string, number> = { "League of Legends": lol };
+    if (sorte() < 0.3) jogos["Counter-Strike 2"] = Math.round(20 + sorte() * 60);
+    saida.push({ dia: `${y}-${m}-${d}`, pedidos, foco, ferramentas, horas, jogos });
   }
   return saida;
 }

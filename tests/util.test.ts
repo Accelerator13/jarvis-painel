@@ -1,4 +1,4 @@
-import { aleatorioComSemente, historicoDeDemonstracao, resumirHistorico } from "../src/estado/historico";
+import { aleatorioComSemente, formatarMinutos, historicoDeDemonstracao, resumirHistorico } from "../src/estado/historico";
 import { escolherModo } from "../src/fontes/escolher";
 import { idiomaInicial } from "../src/i18n";
 import type { DiaHistorico } from "../src/tipos";
@@ -75,5 +75,32 @@ describe("idiomaInicial", () => {
     expect(idiomaInicial({ search: "" }, "en-US", "pt")).toBe("pt");
     expect(idiomaInicial({ search: "" }, "en-US", null)).toBe("en");
     expect(idiomaInicial({ search: "" }, "pt-BR", null)).toBe("pt");
+  });
+});
+
+describe("tempo de foco e jogo", () => {
+  it("soma foco e jogos por dia e por jogo", () => {
+    const r = resumirHistorico(
+      [
+        { dia: "2026-12-21", pedidos: 1, foco: 30, ferramentas: {}, horas: {}, jogos: { LoL: 60, CS2: 20 } },
+        { dia: "2026-12-22", pedidos: 1, foco: 0, ferramentas: {}, horas: {} },
+      ],
+      7,
+    );
+    expect(r.tempo).toEqual([
+      { dia: "2026-12-21", foco: 30, jogo: 80 },
+      { dia: "2026-12-22", foco: 0, jogo: 0 },
+    ]);
+    expect(r.jogos).toEqual({ LoL: 60, CS2: 20 });
+  });
+
+  it("formata minutos", () => {
+    expect(formatarMinutos(40)).toBe("40 min");
+    expect(formatarMinutos(95)).toBe("1h35");
+    expect(formatarMinutos(120)).toBe("2h");
+  });
+
+  it("a demonstração tem jogo em todo dia", () => {
+    expect(historicoDeDemonstracao(new Date(2026, 11, 22)).every((d) => (d.jogos?.["League of Legends"] ?? 0) > 0)).toBe(true);
   });
 });

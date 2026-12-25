@@ -60,6 +60,7 @@ export interface DiaHistorico {
   foco: number;
   ferramentas: Record<string, number>;
   horas: Record<string, number>; // "21": 3
+  jogos?: Record<string, number>; // minutos por jogo: { "League of Legends": 95 }
 }
 
 export interface Protocolo {
